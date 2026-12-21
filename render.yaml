@@ -1,0 +1,21 @@
+# Render Blueprint for the public demo (free plan).
+# Render > New > Blueprint > pick this repo, paste GOOGLE_API_KEY when asked, then Apply.
+# Redeploys automatically on every push to main.
+services:
+  - type: web
+    name: agent-hub
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: DEFAULT_MODEL
+        value: gemini
+      - key: ENABLED_MODELS
+        value: gemini
+      - key: RATE_LIMIT_PER_HOUR
+        value: "20"
+      - key: DATABASE_URL
+        value: sqlite:////tmp/agent_hub.db
