@@ -1,0 +1,69 @@
+# Deploys the app to a Hugging Face Space (Docker) on every push to main.
+#
+# One-time setup in this GitHub repo (Settings > Secrets and variables > Actions):
+#   secret   HF_TOKEN        Hugging Face access token with write access
+#   secret   GOOGLE_API_KEY  Gemini API key the demo runs on
+#   variable HF_SPACE        e.g. your-hf-username/agent-hub
+# The Space is created on the first run if it does not exist.
+name: Deploy demo to Hugging Face
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    if: vars.HF_SPACE != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install huggingface_hub
+      - name: Build the Space folder
+        run: |
+          mkdir space
+          cp -r agent_hub pyproject.toml Dockerfile space/
+          cat > space/README.md <<'MD'
+          ---
+          title: Agent Hub
+          emoji: 🤖
+          colorFrom: blue
+          colorTo: gray
+          sdk: docker
+          app_port: 7860
+          short_description: Model-agnostic LangGraph agent with tools and MCP
+          ---
+          MD
+          cat README.md >> space/README.md
+      - name: Create or update the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          space = os.environ["HF_SPACE"]
+          api.create_repo(space, repo_type="space", space_sdk="docker", exist_ok=True)
+          api.add_space_secret(space, "GOOGLE_API_KEY", os.environ["GOOGLE_API_KEY"])
+          for key, value in {
+              "DEFAULT_MODEL": "gemini",
+              "ENABLED_MODELS": "gemini",
+              "RATE_LIMIT_PER_HOUR": "20",
+              "DATABASE_URL": "sqlite:////tmp/agent_hub.db",
+          }.items():
+              api.add_space_variable(space, key, value)
+          api.upload_folder(
+              repo_id=space,
+              repo_type="space",
+              folder_path="space",
+              commit_message=f"Deploy {os.environ.get('GITHUB_SHA', '')[:7]}",
+          )
+          print(f"Live at https://huggingface.co/spaces/{space}")
+          PY

@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./agent_hub.db"
     use_mcp: bool = False
 
+    # Public demo settings. enabled_models limits which profiles the API offers
+    # (comma-separated, empty = all). rate_limit_per_hour = 0 turns the limit off.
+    enabled_models: str = ""
+    rate_limit_per_hour: int = 0
+    max_question_chars: int = 500
+
 
 @lru_cache
 def get_settings() -> Settings:

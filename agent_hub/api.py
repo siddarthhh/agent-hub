@@ -1,4 +1,4 @@
-"""REST API around the agent.
+"""REST API around the agent, plus a small chat page at /.
 
     uvicorn agent_hub.api:app --reload
     curl -X POST localhost:8000/ask -H 'content-type: application/json' \
@@ -7,20 +7,26 @@
 
 import time
 import uuid
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from agent_hub.config import get_settings
 from agent_hub.db import init_db
 from agent_hub.graph import build_graph, tools_called
-from agent_hub.llm import get_model, model_profiles
+from agent_hub.llm import enabled_profiles, get_model, model_profiles
 from agent_hub.schemas import AgentAnswer
 from agent_hub.tools import load_tools
 
+STATIC = Path(__file__).parent / "static"
+
 _graphs: dict = {}
 _tools: list = []
+_requests: dict[str, deque] = defaultdict(deque)  # client ip -> request times (demo limit)
 
 
 @asynccontextmanager
@@ -53,6 +59,26 @@ def graph_for(profile: str):
     return _graphs[profile]
 
 
+def check_rate_limit(request: Request) -> None:
+    """Simple in-memory limit per client IP, for the public demo."""
+    limit = get_settings().rate_limit_per_hour
+    if limit <= 0:
+        return
+    forwarded = request.headers.get("x-forwarded-for", "")
+    ip = forwarded.split(",")[0].strip() or (request.client.host if request.client else "?")
+    now, times = time.time(), _requests[ip]
+    while times and now - times[0] > 3600:
+        times.popleft()
+    if len(times) >= limit:
+        raise HTTPException(429, f"Demo limit reached ({limit} questions per hour). Try later.")
+    times.append(now)
+
+
+@app.get("/", include_in_schema=False)
+def index() -> FileResponse:
+    return FileResponse(STATIC / "index.html")
+
+
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
@@ -60,20 +86,30 @@ def health() -> dict:
 
 @app.get("/models")
 def models() -> dict:
-    return {"default": get_settings().default_model, "profiles": model_profiles()}
+    profiles = model_profiles()
+    return {
+        "default": get_settings().default_model,
+        "profiles": {p: profiles[p] for p in enabled_profiles()},
+    }
 
 
 @app.post("/ask", response_model=AskResponse)
-async def ask(req: AskRequest) -> AskResponse:
+async def ask(req: AskRequest, request: Request) -> AskResponse:
     profile = req.model or get_settings().default_model
-    if profile not in model_profiles():
-        raise HTTPException(400, f"Unknown model {profile!r}")
+    if profile not in enabled_profiles():
+        raise HTTPException(400, f"Unknown or disabled model {profile!r}")
+    if len(req.question) > get_settings().max_question_chars:
+        raise HTTPException(400, "Question is too long.")
+    check_rate_limit(request)
     thread_id = req.thread_id or str(uuid.uuid4())
     start = time.perf_counter()
-    state = await graph_for(profile).ainvoke(
-        {"messages": [("user", req.question)]},
-        config={"configurable": {"thread_id": thread_id}, "recursion_limit": 12},
-    )
+    try:
+        state = await graph_for(profile).ainvoke(
+            {"messages": [("user", req.question)]},
+            config={"configurable": {"thread_id": thread_id}, "recursion_limit": 12},
+        )
+    except Exception as exc:  # report provider errors (quota, auth) cleanly
+        raise HTTPException(502, f"The model call failed: {type(exc).__name__}") from exc
     return AskResponse(
         result=state["structured_response"],
         model=model_profiles()[profile],

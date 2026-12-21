@@ -22,6 +22,12 @@ def model_profiles() -> dict[str, str]:
     }
 
 
+def enabled_profiles() -> list[str]:
+    """Profiles the API offers: all of them, or the ENABLED_MODELS subset."""
+    wanted = [m.strip() for m in get_settings().enabled_models.split(",") if m.strip()]
+    return [p for p in model_profiles() if not wanted or p in wanted]
+
+
 def get_model(profile: str | None = None, temperature: float = 0.0) -> BaseChatModel:
     """Return a chat model for a profile name, or for a raw "provider:model" string."""
     profiles = model_profiles()
