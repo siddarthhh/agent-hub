@@ -8,7 +8,7 @@ compares models on tool choice, answer accuracy, latency and tokens, traced in L
 It is a small version of a common problem: a company has many internal tools, each wired to a
 different LLM in a different way. Agent Hub shows one shared foundation they can all move onto.
 
-**Live demo:** _link added once deployed on Render_ (Gemini and Claude, 20 questions per hour per visitor; the free instance sleeps when idle, so the first request can take about a minute)
+**Live demo:** [agent-hub-nxsh.onrender.com](https://agent-hub-nxsh.onrender.com) (Gemini and Claude, 20 questions per hour per visitor; the free instance sleeps when idle, so the first request can take about a minute)
 
 ## Architecture
 
