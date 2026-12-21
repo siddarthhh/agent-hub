@@ -112,6 +112,10 @@ async def ask(req: AskRequest, request: Request) -> AskResponse:
         )
     except Exception as exc:  # report provider errors (quota, auth) cleanly
         log.exception("Model call failed for profile %s", profile)
+        if "RESOURCE_EXHAUSTED" in str(exc) or "rate" in type(exc).__name__.lower():
+            raise HTTPException(
+                429, "The model's free quota is used up for now. Try again in a minute."
+            ) from exc
         detail = f"The model call failed: {type(exc).__name__}: {str(exc)[:300]}"
         raise HTTPException(502, detail) from exc
     return AskResponse(

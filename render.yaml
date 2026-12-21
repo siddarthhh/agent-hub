@@ -15,6 +15,9 @@ services:
         sync: false
       - key: DEFAULT_MODEL
         value: gemini
+      # Flash-Lite has a larger free quota than Flash; fine for CRM lookups.
+      - key: GEMINI_MODEL
+        value: google_genai:gemini-3.5-flash-lite
       - key: ENABLED_MODELS
         value: gemini,claude
       - key: ONLY_CONFIGURED_MODELS

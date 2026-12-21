@@ -63,4 +63,6 @@ def get_model(profile: str | None = None, temperature: float = 0.0) -> BaseChatM
     if ":" not in spec:
         raise ValueError(f"Unknown model profile {name!r}. Known: {', '.join(profiles)}")
     provider = spec.split(":", 1)[0]
-    return init_chat_model(spec, temperature=temperature, **LOW_LATENCY.get(provider, {}))
+    return init_chat_model(
+        spec, temperature=temperature, max_retries=2, **LOW_LATENCY.get(provider, {})
+    )
