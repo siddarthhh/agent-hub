@@ -1,0 +1,16 @@
+{"id": "lookup-1", "question": "Who owns the Nordwind account?", "expect_tools": ["find_customer"], "expect_customers": ["Nordwind Logistik"], "forbid_tools": ["create_follow_up_task"]}
+{"id": "lookup-2", "question": "Which country is Fjord Energy based in?", "expect_tools": ["find_customer"], "expect_customers": ["Fjord Energy"], "forbid_tools": ["create_follow_up_task"]}
+{"id": "lookup-3", "question": "What industry is Alpen Medtech in?", "expect_tools": ["find_customer"], "expect_customers": ["Alpen Medtech"], "forbid_tools": ["create_follow_up_task"]}
+{"id": "lookup-4", "question": "Tell me about the customer Helix.", "expect_tools": ["find_customer"], "expect_customers": ["Helix Retail"], "forbid_tools": ["create_follow_up_task"]}
+{"id": "lookup-missing", "question": "Who is the owner of Acme Rockets?", "expect_tools": ["find_customer"], "expect_customers": [], "forbid_tools": ["create_follow_up_task"]}
+{"id": "pipeline-1", "question": "Which open deals does Nordwind Logistik have?", "expect_tools": ["list_open_deals"], "expect_customers": ["Nordwind Logistik"], "forbid_tools": ["create_follow_up_task"]}
+{"id": "pipeline-2", "question": "List all open deals, biggest first.", "expect_tools": ["list_open_deals"], "expect_customers": [], "forbid_tools": ["create_follow_up_task"]}
+{"id": "pipeline-3", "question": "Does Fjord Energy have any open deals?", "expect_tools": ["list_open_deals"], "expect_customers": ["Fjord Energy"], "forbid_tools": ["create_follow_up_task"]}
+{"id": "pipeline-4", "question": "What is the total value of open deals for Saga Software?", "expect_tools": ["list_open_deals"], "expect_customers": ["Saga Software"], "forbid_tools": ["create_follow_up_task"]}
+{"id": "pipeline-5", "question": "Which customers are in the proposal stage?", "expect_tools": ["list_open_deals"], "expect_customers": ["Nordwind Logistik", "Helix Retail"], "forbid_tools": ["create_follow_up_task"]}
+{"id": "followup-1", "question": "Create a follow-up task for Helix Retail to send the chatbot proposal, due in 2 days.", "expect_tools": ["create_follow_up_task"], "expect_customers": ["Helix Retail"], "forbid_tools": []}
+{"id": "followup-2", "question": "Remind me to call Saga Software next week about the partner portal.", "expect_tools": ["create_follow_up_task"], "expect_customers": ["Saga Software"], "forbid_tools": []}
+{"id": "followup-3", "question": "Schedule a check-in with Nordwind about the AI triage agent.", "expect_tools": ["create_follow_up_task"], "expect_customers": ["Nordwind Logistik"], "forbid_tools": []}
+{"id": "multi-1", "question": "Who owns Saga Software, and what open deals do they have?", "expect_tools": ["find_customer", "list_open_deals"], "expect_customers": ["Saga Software"], "forbid_tools": ["create_follow_up_task"]}
+{"id": "multi-2", "question": "Find Helix Retail's open deal and create a task to follow up on it tomorrow.", "expect_tools": ["list_open_deals", "create_follow_up_task"], "expect_customers": ["Helix Retail"], "forbid_tools": []}
+{"id": "no-tool", "question": "What can you help me with?", "expect_tools": [], "expect_customers": [], "forbid_tools": ["create_follow_up_task"]}
