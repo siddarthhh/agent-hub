@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     # Public demo settings. enabled_models limits which profiles the API offers
     # (comma-separated, empty = all). rate_limit_per_hour = 0 turns the limit off.
     enabled_models: str = ""
+    only_configured_models: bool = False
     rate_limit_per_hour: int = 0
     max_question_chars: int = 500
 

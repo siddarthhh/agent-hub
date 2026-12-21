@@ -11,10 +11,14 @@ services:
     envVars:
       - key: GOOGLE_API_KEY
         sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
       - key: DEFAULT_MODEL
         value: gemini
       - key: ENABLED_MODELS
-        value: gemini
+        value: gemini,claude
+      - key: ONLY_CONFIGURED_MODELS
+        value: "true"
       - key: RATE_LIMIT_PER_HOUR
         value: "20"
       - key: DATABASE_URL

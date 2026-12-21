@@ -5,6 +5,8 @@ instead of importing a provider SDK. Swapping or adding a provider is a config c
 not a code change in every tool.
 """
 
+import os
+
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 
@@ -22,10 +24,28 @@ def model_profiles() -> dict[str, str]:
     }
 
 
+# Environment variable each hosted provider needs. Ollama runs locally and needs none.
+REQUIRED_KEYS = {
+    "claude": "ANTHROPIC_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "gemini": "GOOGLE_API_KEY",
+}
+
+
+def has_api_key(profile: str) -> bool:
+    key = REQUIRED_KEYS.get(profile)
+    return key is None or bool(os.environ.get(key))
+
+
 def enabled_profiles() -> list[str]:
-    """Profiles the API offers: all of them, or the ENABLED_MODELS subset."""
-    wanted = [m.strip() for m in get_settings().enabled_models.split(",") if m.strip()]
-    return [p for p in model_profiles() if not wanted or p in wanted]
+    """Profiles the API offers: the ENABLED_MODELS subset (or all), and, when
+    ONLY_CONFIGURED_MODELS is on, only those whose API key is set."""
+    s = get_settings()
+    wanted = [m.strip() for m in s.enabled_models.split(",") if m.strip()]
+    profiles = [p for p in model_profiles() if not wanted or p in wanted]
+    if s.only_configured_models:
+        profiles = [p for p in profiles if has_api_key(p)]
+    return profiles
 
 
 def get_model(profile: str | None = None, temperature: float = 0.0) -> BaseChatModel:

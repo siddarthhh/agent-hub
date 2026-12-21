@@ -49,8 +49,10 @@ def build_graph(model: BaseChatModel, tools: list[BaseTool], checkpointer=None):
         return "tools" if isinstance(last, AIMessage) and last.tool_calls else "respond"
 
     def respond(state: AgentState) -> dict:
+        # The closing instruction is a user turn: several providers (Gemini, newer Claude
+        # models) reject a request whose last turn is the assistant's ("prefilling").
         answer = answer_model.invoke(
-            [SystemMessage(SYSTEM_PROMPT), *state["messages"], SystemMessage(RESPOND_PROMPT)]
+            [SystemMessage(SYSTEM_PROMPT), *state["messages"], HumanMessage(RESPOND_PROMPT)]
         )
         return {"structured_response": answer}
 

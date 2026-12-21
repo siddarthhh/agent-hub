@@ -55,3 +55,17 @@ def test_provider_error_becomes_502(client, monkeypatch):
     api._graphs.clear()
     r = client.post("/ask", json={"question": "hi"})
     assert r.status_code == 502 and "RuntimeError" in r.json()["detail"]
+
+
+def test_only_configured_models_hides_profiles_without_keys(monkeypatch):
+    from agent_hub.llm import enabled_profiles
+
+    monkeypatch.setenv("ENABLED_MODELS", "gemini,claude")
+    monkeypatch.setenv("ONLY_CONFIGURED_MODELS", "true")
+    monkeypatch.setenv("GOOGLE_API_KEY", "k")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    get_settings.cache_clear()
+    assert enabled_profiles() == ["gemini"]
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    assert enabled_profiles() == ["claude", "gemini"]
+    get_settings.cache_clear()

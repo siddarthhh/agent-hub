@@ -8,7 +8,7 @@ compares models on tool choice, answer accuracy, latency and tokens, traced in L
 It is a small version of a common problem: a company has many internal tools, each wired to a
 different LLM in a different way. Agent Hub shows one shared foundation they can all move onto.
 
-**Live demo:** _link added once deployed on Render_ (runs on Gemini, 20 questions per hour per visitor; the free instance sleeps when idle, so the first request can take about a minute)
+**Live demo:** _link added once deployed on Render_ (Gemini and Claude, 20 questions per hour per visitor; the free instance sleeps when idle, so the first request can take about a minute)
 
 ## Architecture
 
@@ -71,8 +71,9 @@ Tests (no keys needed): `pytest -q`
 ## Deploy the demo (Render)
 
 `render.yaml` is a Render Blueprint for a free Docker web service in Frankfurt. In Render choose
-New > Blueprint, pick this repo, paste a Gemini key for `GOOGLE_API_KEY`, and apply. Render then
-redeploys on every push to `main`. The demo is limited to Gemini, 20 questions per hour per
+New > Blueprint, pick this repo, paste a Gemini key for `GOOGLE_API_KEY` (and optionally an Anthropic key for `ANTHROPIC_API_KEY`),
+and apply. Models without a key are hidden. Render then
+redeploys on every push to `main`. The demo offers Gemini and Claude, 20 questions per hour per
 visitor and 500 characters per question.
 
 ## Compare models

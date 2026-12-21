@@ -51,3 +51,24 @@ def test_tools_called_counts_only_latest_question():
     state = graph.invoke({"messages": [("user", "Thanks")]}, CONFIG)
     assert len(state["messages"]) > 2  # history kept by the checkpointer
     assert tools_called(state) == []
+
+
+def test_respond_step_ends_with_a_user_turn():
+    """Gemini and newer Claude models reject requests that end on an assistant turn."""
+    from langchain_core.messages import HumanMessage
+    from langchain_core.runnables import RunnableLambda
+
+    seen = []
+
+    class Recording(ScriptedModel):
+        def with_structured_output(self, schema, **kwargs):
+            def capture(messages):
+                seen.append(messages)
+                return self.answer
+
+            return RunnableLambda(capture)
+
+    answer = AgentAnswer(answer="ok", intent="other", confidence=1)
+    model = Recording(replies=[AIMessage(content="hi")], answer=answer)
+    build_graph(model, LOCAL_TOOLS).invoke({"messages": [("user", "Hello")]}, CONFIG)
+    assert isinstance(seen[0][-1], HumanMessage)
