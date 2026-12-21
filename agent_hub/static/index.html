@@ -3,129 +3,691 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent Hub demo</title>
+<title>Agent Hub · Model-agnostic LangGraph agent</title>
+<meta name="description" content="Ask a demo CRM in plain English. One LangGraph agent, any LLM, tool calling, MCP and structured output.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234f46e5'/%3E%3Cstop offset='1' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Ccircle cx='10' cy='16' r='3' fill='white'/%3E%3Ccircle cx='22' cy='10' r='3' fill='white'/%3E%3Ccircle cx='22' cy='22' r='3' fill='white'/%3E%3Cpath d='M12.5 15l7-4M12.5 17l7 4' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#f7f7f5; --card:#fff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dd; --accent:#1f5f8b; }
+  :root {
+    --bg: #f5f6fa;
+    --surface: #ffffff;
+    --surface-2: #f8f9fc;
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --muted: #64748b;
+    --line: #e4e7ee;
+    --accent: #4f46e5;
+    --accent-2: #06b6d4;
+    --accent-soft: rgba(79, 70, 229, .09);
+    --good: #059669;
+    --good-soft: rgba(5, 150, 105, .1);
+    --warn: #d97706;
+    --warn-soft: rgba(217, 119, 6, .12);
+    --bad: #dc2626;
+    --bad-soft: rgba(220, 38, 38, .08);
+    --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px rgba(15, 23, 42, .06);
+    --radius: 14px;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0a0c11;
+      --surface: #11141b;
+      --surface-2: #161a23;
+      --ink: #e8eaf0;
+      --ink-2: #c3c8d4;
+      --muted: #8a93a6;
+      --line: #232836;
+      --accent: #818cf8;
+      --accent-2: #22d3ee;
+      --accent-soft: rgba(129, 140, 248, .12);
+      --good: #34d399;
+      --good-soft: rgba(52, 211, 153, .12);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, .12);
+      --bad: #f87171;
+      --bad-soft: rgba(248, 113, 113, .1);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+    }
+  }
   * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
-  main { max-width: 820px; margin: 0 auto; padding: 32px 20px 48px; }
-  h1 { font-size: 24px; margin: 0 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 20px; }
-  .sub a { color: var(--accent); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
-  form { display: flex; gap: 8px; flex-wrap: wrap; }
-  input[type=text] { flex: 1 1 360px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
-  select, button { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); font: inherit; background: #fff; }
-  button { background: var(--accent); color: #fff; border-color: var(--accent); cursor: pointer; }
-  button:disabled { opacity: .6; cursor: wait; }
-  .examples { margin: 12px 0 0; display: flex; gap: 6px; flex-wrap: wrap; }
-  .examples button { background: #fff; color: var(--ink); border-color: var(--line); font-size: 13px; padding: 6px 10px; }
-  #log { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
-  .q { font-weight: 600; }
-  .a { margin: 6px 0 10px; }
-  .meta { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
-  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; background: var(--bg); }
-  .err { color: #a3261b; }
-  details { margin-top: 24px; color: var(--muted); font-size: 14px; }
-  table { border-collapse: collapse; margin-top: 8px; font-size: 13px; }
-  td, th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
+  html, body { margin: 0; }
+  html, body { overflow-x: hidden; }
+  body {
+    font: 15px/1.55 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(1200px 500px at 10% -10%, var(--accent-soft), transparent 60%),
+      radial-gradient(900px 400px at 110% 0%, rgba(6, 182, 212, .08), transparent 60%),
+      var(--bg);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+
+  /* ---------- Nav ---------- */
+  .nav {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px clamp(16px, 4vw, 40px);
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    backdrop-filter: saturate(160%) blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; }
+  .logo {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #4f46e5, #06b6d4);
+    box-shadow: 0 4px 14px rgba(79, 70, 229, .35);
+  }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag {
+    font-size: 12px; font-weight: 500; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; background: var(--surface);
+  }
+  .nav .spacer { flex: 1; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 10px; padding: 7px 12px; font-size: 13.5px; font-weight: 500;
+    text-decoration: none; cursor: pointer; transition: border-color .15s, transform .15s;
+  }
+  .btn:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .btn svg { width: 16px; height: 16px; }
+  @media (max-width: 640px) {
+    .nav .tags { display: none; }
+    .btn .lbl { display: none; }
+    .btn { padding: 7px 9px; }
+  }
+
+  /* ---------- Hero ---------- */
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px); }
+  .hero { padding: 36px 0 22px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600;
+    color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 4px 11px;
+  }
+  .dot-live { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--good-soft); }
+  h1 {
+    font-size: clamp(28px, 4vw, 42px); line-height: 1.12; letter-spacing: -.025em;
+    margin: 14px 0 10px; font-weight: 700;
+  }
+  h1 .grad { background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { color: var(--muted); font-size: 16.5px; max-width: 720px; margin: 0; }
+  .features { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 18px; color: var(--ink-2); font-size: 13.5px; }
+  .features span { display: inline-flex; align-items: center; gap: 7px; }
+  .features svg { width: 16px; height: 16px; color: var(--accent); }
+
+  /* ---------- Layout ---------- */
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; padding-bottom: 40px; }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .card-h { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .card-h h2 { font-size: 14px; margin: 0; font-weight: 600; }
+  .card-h .sub { color: var(--muted); font-size: 12.5px; }
+
+  /* ---------- Chat ---------- */
+  .chat { display: flex; flex-direction: column; height: min(78vh, 820px); min-height: 560px; }
+  @media (max-width: 980px) { .chat { height: auto; min-height: 0; } }
+  .models { display: flex; gap: 4px; padding: 3px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; margin-left: auto; }
+  .models button {
+    border: 0; background: transparent; padding: 5px 10px; border-radius: 7px; font-size: 12.5px; font-weight: 500;
+    color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .models button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .pdot { width: 8px; height: 8px; border-radius: 50%; }
+  .icon-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 9px; padding: 6px; cursor: pointer; color: var(--muted); display: grid; place-items: center; }
+  .icon-btn:hover { color: var(--ink); }
+  .icon-btn svg { width: 16px; height: 16px; }
+
+  .thread { flex: 1; overflow-y: auto; padding: 18px 16px 8px; display: flex; flex-direction: column; gap: 16px; scroll-behavior: smooth; }
+  @media (max-width: 980px) { .thread { max-height: 70vh; min-height: 360px; } }
+
+  .empty { margin: auto 0; text-align: center; padding: 8px 4px 16px; }
+  .empty h3 { margin: 8px 0 4px; font-size: 17px; }
+  .empty p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+  .suggest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; text-align: left; }
+  @media (max-width: 560px) { .suggest { grid-template-columns: 1fr; } }
+  .suggest button {
+    border: 1px solid var(--line); background: var(--surface-2); border-radius: 12px; padding: 12px 14px; cursor: pointer;
+    text-align: left; display: flex; flex-direction: column; gap: 3px; transition: border-color .15s, transform .15s, background .15s;
+  }
+  .suggest button:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); transform: translateY(-1px); background: var(--surface); }
+  .suggest b { font-size: 12px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+  .suggest span { font-size: 14px; color: var(--ink-2); }
+
+  .msg { display: flex; gap: 10px; align-items: flex-start; animation: rise .25s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .msg.user { justify-content: flex-end; }
+  .bubble-user {
+    background: linear-gradient(135deg, #4f46e5, #6366f1); color: #fff;
+    padding: 10px 14px; border-radius: 14px 14px 4px 14px; max-width: 78%; white-space: pre-wrap; word-wrap: break-word;
+    box-shadow: 0 4px 14px rgba(79, 70, 229, .25);
+  }
+  .avatar {
+    flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #4f46e5, #06b6d4); margin-top: 2px;
+  }
+  .bubble-agent {
+    flex: 1; min-width: 0; background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: 4px 14px 14px 14px; padding: 12px 14px;
+  }
+  .answer { white-space: pre-wrap; word-wrap: break-word; }
+  .answer.err { color: var(--bad); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip {
+    font-size: 12px; font-weight: 500; border-radius: 999px; padding: 2px 9px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink-2); display: inline-flex; align-items: center; gap: 5px;
+  }
+  .chip.intent-lookup { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+  .chip.intent-pipeline { color: #0891b2; background: rgba(8, 145, 178, .1); border-color: transparent; }
+  .chip.intent-follow_up { color: var(--good); background: var(--good-soft); border-color: transparent; }
+  .chip.intent-other { color: var(--muted); }
+  .chip.tool { font-family: var(--mono); font-size: 11.5px; }
+  .conf { display: inline-flex; align-items: center; gap: 6px; }
+  .conf i { display: block; width: 42px; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .conf i b { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  .meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: var(--muted); align-items: center; }
+  .meta .sep { width: 3px; height: 3px; border-radius: 50%; background: var(--muted); opacity: .6; }
+
+  details.trace { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+  details.trace summary { cursor: pointer; font-size: 12.5px; color: var(--muted); font-weight: 500; list-style: none; display: inline-flex; align-items: center; gap: 6px; user-select: none; }
+  details.trace summary::-webkit-details-marker { display: none; }
+  details.trace summary svg { width: 14px; height: 14px; transition: transform .15s; }
+  details.trace[open] summary svg { transform: rotate(90deg); }
+  .steps { list-style: none; margin: 10px 0 0; padding: 0 0 0 4px; display: flex; flex-direction: column; gap: 10px; position: relative; }
+  .steps::before { content: ""; position: absolute; left: 11px; top: 8px; bottom: 8px; width: 1.5px; background: var(--line); }
+  .step { display: grid; grid-template-columns: 16px 1fr; gap: 10px; position: relative; }
+  .step .n { width: 16px; height: 16px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--accent); margin-top: 3px; z-index: 1; }
+  .step.done .n { background: var(--accent); }
+  .step h4 { margin: 0; font-size: 13px; font-weight: 600; }
+  .step h4 code { font-family: var(--mono); font-size: 12px; color: var(--accent); background: var(--accent-soft); padding: 1px 6px; border-radius: 5px; font-weight: 500; }
+  .step p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+  pre.code {
+    margin: 6px 0 0; padding: 9px 11px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line);
+    font: 11.5px/1.5 var(--mono); color: var(--ink-2); overflow-x: auto; white-space: pre; max-height: 220px;
+  }
+
+  .typing { display: inline-flex; gap: 4px; margin-right: 8px; vertical-align: middle; }
+  .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: .35; animation: blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+  .status { color: var(--muted); font-size: 14px; }
+
+  .composer { border-top: 1px solid var(--line); padding: 12px; }
+  .inputbox {
+    display: flex; align-items: flex-end; gap: 8px; background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: 12px; padding: 8px 8px 8px 12px; transition: border-color .15s, box-shadow .15s;
+  }
+  .inputbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  textarea { flex: 1; border: 0; outline: 0; background: transparent; resize: none; max-height: 140px; padding: 5px 0; line-height: 1.45; }
+  .send {
+    flex: none; width: 36px; height: 36px; border-radius: 10px; border: 0; cursor: pointer;
+    background: linear-gradient(135deg, #4f46e5, #6366f1); color: #fff; display: grid; place-items: center;
+    transition: opacity .15s, transform .15s;
+  }
+  .send:hover { transform: translateY(-1px); }
+  .send:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+  .send svg { width: 18px; height: 18px; }
+  .hint { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 6px; padding: 0 4px; }
+  kbd { font-family: var(--mono); font-size: 10.5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); }
+
+  /* ---------- Sidebar ---------- */
+  .side { display: flex; flex-direction: column; gap: 20px; }
+  .flow { padding: 16px 16px 4px; }
+  .flow svg { width: 100%; max-width: 330px; height: auto; display: block; margin: 0 auto; }
+  .flow .node rect { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.2; transition: all .25s; }
+  .flow .node text { fill: var(--ink); font: 600 13px Inter, system-ui, sans-serif; }
+  .flow .node .small { fill: var(--muted); font-weight: 500; font-size: 10.5px; }
+  .flow .term circle { fill: var(--surface); stroke: var(--muted); stroke-width: 1.2; }
+  .flow .term text { fill: var(--muted); font: 600 7.5px Inter, system-ui, sans-serif; letter-spacing: .04em; }
+  .flow .elabel { fill: var(--muted); font: 500 10px Inter, system-ui, sans-serif; }
+  .flow .edge { stroke: var(--line); stroke-width: 1.6; fill: none; transition: stroke .25s; }
+  .flow .edge.on { stroke: var(--accent); }
+  .flow marker path { fill: var(--muted); }
+  .flow .node.active rect { stroke: var(--accent); stroke-width: 2; fill: var(--accent-soft); animation: pulse 1.2s ease-in-out infinite; }
+  .flow .node.visited rect { stroke: var(--accent); stroke-width: 1.6; }
+  @keyframes pulse { 50% { stroke-opacity: .35; } }
+  .legend { font-size: 12.5px; color: var(--muted); padding: 2px 16px 14px; margin: 0; }
+  .legend b { color: var(--ink-2); font-weight: 600; }
+
+  .tabs { display: flex; gap: 4px; padding: 10px 12px 0; }
+  .tabs button { border: 0; background: transparent; padding: 6px 10px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+  .tabs .count { font-size: 11px; opacity: .8; margin-left: 3px; }
+  .list { list-style: none; margin: 0; padding: 8px 12px 12px; display: flex; flex-direction: column; }
+  .list li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .list li:last-child { border-bottom: 0; }
+  .list .grow { flex: 1; min-width: 0; }
+  .list .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list .s { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list .amt { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; }
+  .badge { font-size: 11px; font-weight: 600; border-radius: 6px; padding: 1px 7px; }
+  .badge.proposal { background: var(--accent-soft); color: var(--accent); }
+  .badge.discovery { background: var(--warn-soft); color: var(--warn); }
+  .initials {
+    flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+    font-size: 11px; font-weight: 700; color: #fff;
+  }
+  .list .none { color: var(--muted); font-size: 13px; justify-content: center; padding: 18px 4px; }
+  .ask-about { border: 0; background: none; color: var(--accent); cursor: pointer; font-size: 12px; font-weight: 500; padding: 2px 4px; opacity: 0; transition: opacity .15s; }
+  .list li:hover .ask-about, .ask-about:focus { opacity: 1; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 4px; }
+  .stats div { padding: 10px 12px; }
+  .stats div + div { border-left: 1px solid var(--line); }
+  .stats b { display: block; font-size: 20px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stats span { font-size: 12px; color: var(--muted); }
+
+  footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; padding: 20px 0 32px; display: flex; gap: 16px; flex-wrap: wrap; justify-content: space-between; }
+  footer a { color: var(--ink-2); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
 </head>
 <body>
-<main>
-  <h1>Agent Hub</h1>
-  <p class="sub">A model-agnostic LangGraph agent with CRM tools, MCP and structured output.
-    Ask about the demo CRM below. <a href="https://github.com/siddarthhh/agent-hub">Source on GitHub</a></p>
 
-  <div class="card">
-    <form id="f">
-      <input id="q" type="text" maxlength="500" placeholder="e.g. Which open deals does Nordwind have?" required>
-      <select id="model" title="Model"></select>
-      <button id="go" type="submit">Ask</button>
-    </form>
-    <div class="examples">
-      <button type="button">Who owns the Nordwind account?</button>
-      <button type="button">List all open deals, biggest first.</button>
-      <button type="button">Who owns Saga Software, and what open deals do they have?</button>
-      <button type="button">Create a follow-up task for Helix Retail to send the proposal in 2 days.</button>
+<header class="nav">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.3 11l7.4-3.8M8.3 13l7.4 3.8"/></svg>
+    </span>
+    Agent Hub
+  </div>
+  <div class="tags" aria-label="Tech stack">
+    <span class="tag">LangGraph</span><span class="tag">MCP</span><span class="tag">FastAPI</span>
+  </div>
+  <span class="spacer"></span>
+  <a class="btn" href="docs" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/><path d="M9 9h6v6H9z"/></svg>
+    <span class="lbl">API docs</span>
+  </a>
+  <a class="btn" href="https://github.com/siddarthhh/agent-hub" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+    <span class="lbl">Source</span>
+  </a>
+</header>
+
+<div class="wrap">
+  <section class="hero">
+    <span class="eyebrow"><span class="dot-live"></span>Live demo · fictional CRM data</span>
+    <h1>Ask your CRM in plain English.<br><span class="grad">One agent, any model.</span></h1>
+    <p class="lede">A LangGraph agent picks the right CRM tools, calls them, and returns a validated, structured answer. The same code runs on Gemini, Claude, OpenAI or a local model, and every step is shown below.</p>
+    <div class="features">
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Tool calling</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.5 0 10-4.5 10-10S17.5 2 12 2 2 6.5 2 12s4.5 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>Validated structured output</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Model-agnostic</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>Tools also served over MCP</span>
     </div>
+  </section>
+
+  <div class="grid">
+    <!-- ================= Chat ================= -->
+    <section class="card chat" aria-label="Chat with the agent">
+      <div class="card-h">
+        <h2>Conversation</h2>
+        <div class="models" id="models" role="group" aria-label="Model"></div>
+        <button class="icon-btn" id="reset" title="New conversation" aria-label="New conversation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+      </div>
+
+      <div class="thread" id="thread" aria-live="polite">
+        <div class="empty" id="empty">
+          <span class="logo" style="width:44px;height:44px;border-radius:13px;display:inline-grid" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.3 11l7.4-3.8M8.3 13l7.4 3.8"/></svg>
+          </span>
+          <h3>What do you want to know?</h3>
+          <p>Try one of these, or ask your own question about the customers on the right.</p>
+          <div class="suggest">
+            <button type="button" data-q="Who owns the Nordwind account?"><b>Lookup</b><span>Who owns the Nordwind account?</span></button>
+            <button type="button" data-q="List all open deals, biggest first."><b>Pipeline</b><span>List all open deals, biggest first.</span></button>
+            <button type="button" data-q="Who owns Saga Software, and what open deals do they have?"><b>Multi-step</b><span>Who owns Saga Software, and what open deals do they have?</span></button>
+            <button type="button" data-q="Create a follow-up task for Helix Retail to send the chatbot proposal in 2 days."><b>Action</b><span>Create a follow-up task for Helix Retail to send the chatbot proposal in 2 days.</span></button>
+          </div>
+        </div>
+      </div>
+
+      <form class="composer" id="form">
+        <label class="sr" for="q">Your question</label>
+        <div class="inputbox">
+          <textarea id="q" rows="1" maxlength="500" placeholder="Ask about customers, deals or follow-ups..."></textarea>
+          <button class="send" id="send" type="submit" aria-label="Send" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+        <div class="hint"><span><kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line</span><span id="count">0 / 500</span></div>
+      </form>
+    </section>
+
+    <!-- ================= Sidebar ================= -->
+    <aside class="side">
+      <section class="card" aria-label="How the agent works">
+        <div class="card-h"><h2>How it works</h2><span class="sub" id="flowstate">Idle</span></div>
+        <div class="flow">
+          <svg viewBox="0 0 320 236" role="img" aria-label="Agent graph: the agent calls tools in a loop, then respond returns a structured answer">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker>
+            </defs>
+            <path class="edge" id="e-start" d="M90 30V52" marker-end="url(#arr)"/>
+            <path class="edge" id="e-tools-out" d="M156 70H198" marker-end="url(#arr)"/>
+            <path class="edge" id="e-tools-back" d="M198 94H156" marker-end="url(#arr)"/>
+            <path class="edge" id="e-respond" d="M90 108V138" marker-end="url(#arr)"/>
+            <path class="edge" id="e-end" d="M90 186V204" marker-end="url(#arr)"/>
+            <text class="elabel" x="177" y="62" text-anchor="middle">call</text>
+            <text class="elabel" x="177" y="108" text-anchor="middle">results</text>
+            <text class="elabel" x="98" y="127">no more tool calls</text>
+            <g class="term"><circle cx="90" cy="18" r="11"/><text x="90" y="21.5" text-anchor="middle">IN</text></g>
+            <g class="node" id="n-agent"><rect x="24" y="54" width="132" height="54" rx="12"/><text x="90" y="77" text-anchor="middle">agent</text><text class="small" x="90" y="94" text-anchor="middle">LLM decides next step</text></g>
+            <g class="node" id="n-tools"><rect x="200" y="54" width="96" height="54" rx="12"/><text x="248" y="77" text-anchor="middle">tools</text><text class="small" x="248" y="94" text-anchor="middle">CRM or MCP</text></g>
+            <g class="node" id="n-respond"><rect x="24" y="140" width="132" height="46" rx="12"/><text x="90" y="160" text-anchor="middle">respond</text><text class="small" x="90" y="176" text-anchor="middle">AgentAnswer schema</text></g>
+            <g class="term"><circle cx="90" cy="218" r="11"/><text x="90" y="221.5" text-anchor="middle">OUT</text></g>
+          </svg>
+        </div>
+        <p class="legend"><b>agent</b> decides which tool to call, <b>tools</b> query the CRM, and <b>respond</b> returns an answer that must match a Pydantic schema.</p>
+      </section>
+
+      <section class="card" aria-label="Demo CRM data">
+        <div class="card-h"><h2>Demo CRM</h2><span class="sub">what the agent can see</span></div>
+        <div class="tabs" role="tablist">
+          <button role="tab" aria-selected="true" data-tab="customers">Customers<span class="count" id="c-customers"></span></button>
+          <button role="tab" aria-selected="false" data-tab="deals">Open deals<span class="count" id="c-deals"></span></button>
+          <button role="tab" aria-selected="false" data-tab="tasks">Tasks<span class="count" id="c-tasks"></span></button>
+        </div>
+        <ul class="list" id="crm"><li class="none">Loading...</li></ul>
+      </section>
+
+      <section class="card" aria-label="Session stats">
+        <div class="stats">
+          <div><b id="s-q">0</b><span>questions</span></div>
+          <div><b id="s-t">0</b><span>tool calls</span></div>
+          <div><b id="s-l">–</b><span>avg latency</span></div>
+        </div>
+      </section>
+    </aside>
   </div>
 
-  <div id="log"></div>
+  <footer>
+    <span>Agent Hub by <a href="https://github.com/siddarthhh" target="_blank" rel="noopener">Siddarth Subramanian</a> · Python, LangChain, LangGraph, MCP, FastAPI</span>
+    <span>Free hosting: the first answer after a quiet spell can take up to a minute.</span>
+  </footer>
+</div>
 
-  <details>
-    <summary>What is in the demo CRM?</summary>
-    <table>
-      <tr><th>Customer</th><th>Country</th><th>Owner</th></tr>
-      <tr><td>Nordwind Logistik</td><td>Germany</td><td>Anna</td></tr>
-      <tr><td>Fjord Energy</td><td>Norway</td><td>Lars</td></tr>
-      <tr><td>Alpen Medtech</td><td>Austria</td><td>Jonas</td></tr>
-      <tr><td>Helix Retail</td><td>Switzerland</td><td>Anna</td></tr>
-      <tr><td>Saga Software</td><td>Sweden</td><td>Lars</td></tr>
-    </table>
-    <p>Each answer shows the tools the agent called, its structured fields and the latency.
-      The data is fictional and resets when the demo restarts.</p>
-  </details>
-</main>
 <script>
-const $ = (id) => document.getElementById(id);
-let threadId = null;
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
 
-fetch("models").then(r => r.json()).then(({ default: def, profiles }) => {
-  for (const [name, spec] of Object.entries(profiles)) {
-    const o = document.createElement("option");
-    o.value = name; o.textContent = spec; o.selected = name === def;
-    $("model").appendChild(o);
+  const PROVIDERS = {
+    google_genai: { label: "Gemini", color: "#4285f4" },
+    anthropic: { label: "Claude", color: "#d97757" },
+    openai: { label: "OpenAI", color: "#10a37f" },
+    ollama: { label: "Ollama", color: "#64748b" },
+  };
+  const AVATAR_COLORS = ["#4f46e5", "#0891b2", "#059669", "#d97706", "#db2777", "#7c3aed"];
+  const prettyModel = (spec) => {
+    const [provider, name = spec] = spec.split(":");
+    return { ...(PROVIDERS[provider] || { label: provider, color: "#64748b" }), name };
+  };
+
+  let threadId = null;
+  let model = null;
+  let busy = false;
+  const stats = { q: 0, tools: 0, ms: [] };
+
+  /* ---------- Models ---------- */
+  fetch("models").then((r) => r.json()).then(({ default: def, profiles }) => {
+    const box = $("models");
+    const names = Object.keys(profiles);
+    model = names.includes(def) ? def : names[0];
+    for (const name of names) {
+      const p = prettyModel(profiles[name]);
+      const b = el("button");
+      b.type = "button";
+      b.title = profiles[name];
+      b.setAttribute("aria-pressed", String(name === model));
+      const d = el("span", "pdot"); d.style.background = p.color;
+      b.append(d, document.createTextNode(p.label));
+      b.addEventListener("click", () => {
+        model = name;
+        box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      });
+      box.appendChild(b);
+    }
+  }).catch(() => {});
+
+  /* ---------- CRM sidebar ---------- */
+  let crmData = null;
+  let tab = "customers";
+  const initials = (name) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const colorFor = (name) => AVATAR_COLORS[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_COLORS.length];
+  const eur = (n) => new Intl.NumberFormat("en-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+
+  function renderCrm() {
+    const list = $("crm");
+    list.replaceChildren();
+    if (!crmData) { list.appendChild(el("li", "none", "Could not load CRM data.")); return; }
+    $("c-customers").textContent = crmData.customers.length;
+    $("c-deals").textContent = crmData.open_deals.length;
+    $("c-tasks").textContent = crmData.tasks.length || "";
+    const ask = (q) => { const b = el("button", "ask-about", "Ask"); b.type = "button"; b.addEventListener("click", () => send(q)); return b; };
+
+    if (tab === "customers") {
+      for (const c of crmData.customers) {
+        const li = el("li");
+        const av = el("span", "initials", initials(c.name)); av.style.background = colorFor(c.name);
+        const g = el("div", "grow");
+        g.append(el("div", "t", c.name), el("div", "s", `${c.industry} · ${c.country} · owner ${c.owner}`));
+        li.append(av, g, ask(`Tell me about ${c.name} and its open deals.`));
+        list.appendChild(li);
+      }
+    } else if (tab === "deals") {
+      for (const d of crmData.open_deals) {
+        const li = el("li");
+        const g = el("div", "grow");
+        g.append(el("div", "t", d.deal), el("div", "s", d.customer));
+        li.append(g, el("span", `badge ${d.stage}`, d.stage), el("span", "amt", eur(d.amount_eur)));
+        list.appendChild(li);
+      }
+    } else {
+      if (!crmData.tasks.length) list.appendChild(el("li", "none", "No tasks yet. Ask the agent to create one."));
+      for (const t of crmData.tasks) {
+        const li = el("li");
+        const g = el("div", "grow");
+        g.append(el("div", "t", t.description), el("div", "s", `${t.customer} · due ${t.due}`));
+        li.append(g);
+        list.appendChild(li);
+      }
+    }
   }
-});
+  const loadCrm = () => fetch("crm").then((r) => r.json()).then((d) => { crmData = d; renderCrm(); }).catch(() => renderCrm());
+  document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+    renderCrm();
+  }));
+  loadCrm();
 
-document.querySelectorAll(".examples button").forEach(b =>
-  b.addEventListener("click", () => { $("q").value = b.textContent; $("q").focus(); }));
-
-function chip(text) {
-  const s = document.createElement("span");
-  s.className = "chip"; s.textContent = text; return s;
-}
-
-$("f").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const question = $("q").value.trim();
-  if (!question) return;
-  $("go").disabled = true;
-
-  const entry = document.createElement("div");
-  entry.className = "card";
-  const q = document.createElement("div"); q.className = "q"; q.textContent = question;
-  const a = document.createElement("div"); a.className = "a"; a.textContent = "Thinking...";
-  const meta = document.createElement("div"); meta.className = "meta";
-  entry.append(q, a, meta);
-  $("log").prepend(entry);
-
-  try {
-    const r = await fetch("ask", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ question, model: $("model").value, thread_id: threadId }),
-    });
-    const body = await r.json();
-    if (!r.ok) throw new Error(body.detail || r.statusText);
-    threadId = body.thread_id;
-    a.textContent = body.result.answer;
-    meta.append(
-      chip("model: " + body.model),
-      chip("intent: " + body.result.intent),
-      chip("tools: " + (body.tools_called.join(", ") || "none")),
-      chip("customers: " + (body.result.customers.join(", ") || "none")),
-      chip("confidence: " + body.result.confidence),
-      chip(body.latency_ms + " ms"),
-    );
-    $("q").value = "";
-  } catch (err) {
-    a.className = "a err"; a.textContent = err.message;
-  } finally {
-    $("go").disabled = false;
+  /* ---------- Flow diagram ---------- */
+  const nodes = ["n-agent", "n-tools", "n-respond"];
+  const edges = ["e-start", "e-tools-out", "e-tools-back", "e-respond", "e-end"];
+  function flowReset() {
+    nodes.forEach((n) => $(n).classList.remove("active", "visited"));
+    edges.forEach((e) => $(e).classList.remove("on"));
   }
-});
+  function flowRunning() {
+    flowReset();
+    $("e-start").classList.add("on");
+    $("n-agent").classList.add("active");
+    $("flowstate").textContent = "Running...";
+  }
+  function flowDone(usedTools, ok) {
+    flowReset();
+    if (!ok) { $("flowstate").textContent = "Failed"; return; }
+    ["e-start", "e-respond", "e-end"].forEach((e) => $(e).classList.add("on"));
+    ["n-agent", "n-respond"].forEach((n) => $(n).classList.add("visited"));
+    if (usedTools) {
+      ["e-tools-out", "e-tools-back"].forEach((e) => $(e).classList.add("on"));
+      $("n-tools").classList.add("visited");
+    }
+    $("flowstate").textContent = usedTools ? "Last run: agent → tools → respond" : "Last run: agent → respond";
+  }
+
+  /* ---------- Chat ---------- */
+  const thread = $("thread");
+  const scrollDown = () => { thread.scrollTop = thread.scrollHeight; };
+  const chevron = () => {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "2");
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", "m9 6 6 6-6 6"); s.appendChild(p);
+    return s;
+  };
+  const avatar = () => {
+    const a = el("span", "avatar");
+    a.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.3 11l7.4-3.8M8.3 13l7.4 3.8"/></svg>';
+    return a;
+  };
+  const pretty = (text) => {
+    try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
+  };
+
+  function addUser(text) {
+    $("empty")?.remove();
+    const m = el("div", "msg user");
+    m.appendChild(el("div", "bubble-user", text));
+    thread.appendChild(m);
+    scrollDown();
+  }
+
+  function addPending() {
+    const m = el("div", "msg");
+    const b = el("div", "bubble-agent");
+    const status = el("span", "status", "Agent is choosing tools...");
+    const t = el("span", "typing"); t.append(el("i"), el("i"), el("i"));
+    b.append(t, status);
+    m.append(avatar(), b);
+    thread.appendChild(m);
+    scrollDown();
+    const timers = [
+      setTimeout(() => { status.textContent = "Calling the model and CRM tools..."; }, 3500),
+      setTimeout(() => { status.textContent = "Waking up the free server. The first answer can take up to a minute..."; }, 9000),
+    ];
+    return { m, b, done: () => timers.forEach(clearTimeout) };
+  }
+
+  function renderAnswer(b, body) {
+    b.replaceChildren();
+    const r = body.result;
+    b.appendChild(el("div", "answer", r.answer));
+
+    const chips = el("div", "chips");
+    chips.appendChild(el("span", `chip intent-${r.intent}`, r.intent.replace("_", " ")));
+    for (const c of r.customers) chips.appendChild(el("span", "chip", c));
+    const conf = el("span", "chip conf");
+    const bar = el("i"); const fill = el("b"); fill.style.width = `${Math.round(r.confidence * 100)}%`; bar.appendChild(fill);
+    conf.append(document.createTextNode("confidence"), bar, document.createTextNode(`${Math.round(r.confidence * 100)}%`));
+    chips.appendChild(conf);
+    b.appendChild(chips);
+
+    const p = prettyModel(body.model);
+    const meta = el("div", "meta");
+    const md = el("span"); const dot = el("span", "pdot"); dot.style.cssText = `display:inline-block;margin-right:6px;background:${p.color}`;
+    md.append(dot, document.createTextNode(`${p.label} · ${p.name}`));
+    meta.append(md, el("span", "sep"), el("span", "", `${(body.latency_ms / 1000).toFixed(1)} s`),
+      el("span", "sep"), el("span", "", body.tools_called.length ? `${body.tools_called.length} tool call${body.tools_called.length > 1 ? "s" : ""}` : "no tools needed"));
+    b.appendChild(meta);
+
+    const det = el("details", "trace");
+    const sum = el("summary"); sum.append(chevron(), document.createTextNode(`Show agent trace (${body.steps.length + 2} steps)`));
+    det.appendChild(sum);
+    const ol = el("ol", "steps");
+    const step = (title, desc, code) => {
+      const li = el("li", "step done");
+      const box = el("div");
+      const h = el("h4"); h.append(...title);
+      box.appendChild(h);
+      if (desc) box.appendChild(el("p", "", desc));
+      if (code) box.appendChild(el("pre", "code", code));
+      li.append(el("span", "n"), box);
+      ol.appendChild(li);
+    };
+    step([document.createTextNode("agent")], body.steps.length ? "The model decided to call tools." : "The model answered without tools.");
+    for (const s of body.steps) {
+      const code = el("code", "", s.tool);
+      step([document.createTextNode("tool "), code], `args ${JSON.stringify(s.args)}`, pretty(s.result));
+    }
+    step([document.createTextNode("respond")], "Structured output, validated against the AgentAnswer schema:", JSON.stringify(r, null, 2));
+    det.appendChild(ol);
+    b.appendChild(det);
+  }
+
+  function renderError(b, message) {
+    b.replaceChildren(el("div", "answer err", message));
+  }
+
+  async function send(text) {
+    const question = (text ?? $("q").value).trim();
+    if (!question || busy) return;
+    busy = true; $("send").disabled = true;
+    $("q").value = ""; autosize();
+    addUser(question);
+    const pending = addPending();
+    flowRunning();
+    const started = performance.now();
+    try {
+      const r = await fetch("ask", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ question, model, thread_id: threadId }),
+      });
+      const raw = await r.text();
+      let body;
+      try { body = JSON.parse(raw); } catch { throw new Error(r.status >= 500 || r.status === 0 ? "The server is still starting up. Please try again in a moment." : `Unexpected response (${r.status}).`); }
+      if (!r.ok) throw new Error(body.detail || `Request failed (${r.status}).`);
+      threadId = body.thread_id;
+      pending.done();
+      renderAnswer(pending.b, body);
+      flowDone(body.tools_called.length > 0, true);
+      stats.q += 1; stats.tools += body.tools_called.length; stats.ms.push(body.latency_ms);
+      $("s-q").textContent = stats.q;
+      $("s-t").textContent = stats.tools;
+      $("s-l").textContent = `${(stats.ms.reduce((a, b) => a + b, 0) / stats.ms.length / 1000).toFixed(1)} s`;
+      if (body.tools_called.includes("create_follow_up_task")) { tab = "tasks"; document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.tab === "tasks"))); }
+      loadCrm();
+    } catch (err) {
+      pending.done();
+      renderError(pending.b, err.message || String(err));
+      flowDone(false, false);
+    } finally {
+      busy = false; $("send").disabled = !$("q").value.trim();
+      scrollDown();
+      $("q").focus();
+    }
+  }
+
+  /* ---------- Composer ---------- */
+  const q = $("q");
+  function autosize() {
+    q.style.height = "auto";
+    q.style.height = `${Math.min(q.scrollHeight, 140)}px`;
+    $("count").textContent = `${q.value.length} / 500`;
+    $("send").disabled = busy || !q.value.trim();
+  }
+  q.addEventListener("input", autosize);
+  q.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+  });
+  $("form").addEventListener("submit", (e) => { e.preventDefault(); send(); });
+  document.querySelectorAll(".suggest button").forEach((b) => b.addEventListener("click", () => send(b.dataset.q)));
+  $("reset").addEventListener("click", () => { window.location.reload(); });
+})();
 </script>
 </body>
 </html>

@@ -62,3 +62,25 @@ def create_follow_up_task(customer_name: str, description: str, due_in_days: int
         s.add(t)
         s.commit()
         return {"created": True, "task_id": t.id, "customer": c.name, "due": t.due.isoformat()}
+
+
+def list_customers() -> list[dict]:
+    """All customers, by name (used by the demo page)."""
+    with session() as s:
+        rows = s.scalars(select(Customer).order_by(Customer.name)).all()
+        return [
+            {"name": c.name, "industry": c.industry, "country": c.country, "owner": c.owner}
+            for c in rows
+        ]
+
+
+def list_tasks(limit: int = 20) -> list[dict]:
+    """Most recent follow-up tasks (used by the demo page)."""
+    with session() as s:
+        rows = s.execute(
+            select(Task, Customer).join(Customer).order_by(Task.id.desc()).limit(limit)
+        ).all()
+        return [
+            {"customer": c.name, "description": t.description, "due": t.due.isoformat()}
+            for t, c in rows
+        ]

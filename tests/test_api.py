@@ -29,6 +29,9 @@ def test_ask_endpoint(monkeypatch):
         assert r.status_code == 200
         body = r.json()
         assert body["tools_called"] == ["list_open_deals"]
+        step = body["steps"][0]
+        assert step["tool"] == "list_open_deals" and step["args"] == {"customer_name": "Nordwind"}
+        assert "HubSpot Service Hub rollout" in step["result"]
         assert body["result"]["customers"] == ["Nordwind Logistik"]
 
         assert client.post("/ask", json={"question": "x", "model": "nope"}).status_code == 400

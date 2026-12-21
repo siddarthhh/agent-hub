@@ -16,9 +16,10 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from agent_hub import crm
 from agent_hub.config import get_settings
 from agent_hub.db import init_db
-from agent_hub.graph import build_graph, tools_called
+from agent_hub.graph import build_graph, tool_steps, tools_called
 from agent_hub.llm import enabled_profiles, get_model, model_profiles
 from agent_hub.schemas import AgentAnswer
 from agent_hub.tools import load_tools
@@ -51,6 +52,7 @@ class AskResponse(BaseModel):
     result: AgentAnswer
     model: str
     tools_called: list[str]
+    steps: list[dict]  # each tool call with its arguments and shortened result
     latency_ms: int
     thread_id: str
 
@@ -84,6 +86,16 @@ def index() -> FileResponse:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/crm")
+def crm_snapshot() -> dict:
+    """The demo CRM data, so the page can show what the agent can look up."""
+    return {
+        "customers": crm.list_customers(),
+        "open_deals": crm.list_open_deals(),
+        "tasks": crm.list_tasks(),
+    }
 
 
 @app.get("/models")
@@ -122,6 +134,7 @@ async def ask(req: AskRequest, request: Request) -> AskResponse:
         result=state["structured_response"],
         model=model_profiles()[profile],
         tools_called=tools_called(state),
+        steps=tool_steps(state),
         latency_ms=int((time.perf_counter() - start) * 1000),
         thread_id=thread_id,
     )

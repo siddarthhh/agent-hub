@@ -31,3 +31,10 @@ def test_create_follow_up_task():
 
 def test_create_follow_up_task_unknown_customer():
     assert crm.create_follow_up_task("Nobody GmbH", "x")["created"] is False
+
+
+def test_list_customers_and_tasks():
+    assert len(crm.list_customers()) == 5
+    crm.create_follow_up_task("Saga", "Call about portal", due_in_days=1)
+    tasks = crm.list_tasks()
+    assert tasks[0]["customer"] == "Saga Software"

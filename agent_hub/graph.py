@@ -10,12 +10,14 @@ The graph is built from any chat model, so the same code runs on Claude, OpenAI,
 or a local Ollama model.
 """
 
+import json
 from typing import Annotated, TypedDict
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import BaseTool
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
@@ -64,7 +66,11 @@ def build_graph(model: BaseChatModel, tools: list[BaseTool], checkpointer=None):
     graph.add_conditional_edges("agent", route, {"tools": "tools", "respond": "respond"})
     graph.add_edge("tools", "agent")
     graph.add_edge("respond", END)
-    return graph.compile(checkpointer=checkpointer or InMemorySaver())
+    if checkpointer is None:
+        # Allow our own schema to be restored from checkpoints (multi-turn threads).
+        serde = JsonPlusSerializer(allowed_msgpack_modules=[("agent_hub.schemas", "AgentAnswer")])
+        checkpointer = InMemorySaver(serde=serde)
+    return graph.compile(checkpointer=checkpointer)
 
 
 def tools_called(state: AgentState) -> list[str]:
@@ -88,3 +94,22 @@ def token_usage(state: AgentState) -> int:
         for m in messages[last_user + 1 :]
         if isinstance(m, AIMessage)
     )
+
+
+def tool_steps(state: AgentState, max_chars: int = 600) -> list[dict]:
+    """The tool calls for the latest question with their arguments and (shortened) results."""
+    messages = state.get("messages", [])
+    last_user = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=-1)
+    recent = messages[last_user + 1 :]
+    results = {m.tool_call_id: m.content for m in recent if isinstance(m, ToolMessage)}
+    steps = []
+    for m in recent:
+        if isinstance(m, AIMessage):
+            for call in m.tool_calls:
+                result = results.get(call["id"], "")
+                if not isinstance(result, str):
+                    result = json.dumps(result, default=str)
+                steps.append(
+                    {"tool": call["name"], "args": call["args"], "result": result[:max_chars]}
+                )
+    return steps
