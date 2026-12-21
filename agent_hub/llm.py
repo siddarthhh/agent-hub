@@ -24,6 +24,13 @@ def model_profiles() -> dict[str, str]:
     }
 
 
+# CRM lookups don't need deep reasoning: keep "thinking" models fast and cheap.
+# Remove an entry to use the provider's default reasoning depth.
+LOW_LATENCY = {
+    "google_genai": {"thinking_level": "low"},
+    "openai": {"reasoning_effort": "low"},
+}
+
 # Environment variable each hosted provider needs. Ollama runs locally and needs none.
 REQUIRED_KEYS = {
     "claude": "ANTHROPIC_API_KEY",
@@ -55,4 +62,5 @@ def get_model(profile: str | None = None, temperature: float = 0.0) -> BaseChatM
     spec = profiles.get(name, name)
     if ":" not in spec:
         raise ValueError(f"Unknown model profile {name!r}. Known: {', '.join(profiles)}")
-    return init_chat_model(spec, temperature=temperature)
+    provider = spec.split(":", 1)[0]
+    return init_chat_model(spec, temperature=temperature, **LOW_LATENCY.get(provider, {}))
