@@ -5,6 +5,7 @@
          -d '{"question": "Which open deals does Nordwind have?", "model": "gemini"}'
 """
 
+import logging
 import time
 import uuid
 from collections import defaultdict, deque
@@ -23,6 +24,7 @@ from agent_hub.schemas import AgentAnswer
 from agent_hub.tools import load_tools
 
 STATIC = Path(__file__).parent / "static"
+log = logging.getLogger("agent_hub")
 
 _graphs: dict = {}
 _tools: list = []
@@ -109,7 +111,9 @@ async def ask(req: AskRequest, request: Request) -> AskResponse:
             config={"configurable": {"thread_id": thread_id}, "recursion_limit": 12},
         )
     except Exception as exc:  # report provider errors (quota, auth) cleanly
-        raise HTTPException(502, f"The model call failed: {type(exc).__name__}") from exc
+        log.exception("Model call failed for profile %s", profile)
+        detail = f"The model call failed: {type(exc).__name__}: {str(exc)[:300]}"
+        raise HTTPException(502, detail) from exc
     return AskResponse(
         result=state["structured_response"],
         model=model_profiles()[profile],
